@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dialog-Studio</title>
+<style>
+  :root{
+    --rosa-50:#fff7fa;
+    --rosa-100:#ffeaf2;
+    --rosa-200:#fbd0e1;
+    --rosa-300:#f2a6c4;
+    --rosa-500:#d4558b;
+    --rosa-600:#bd3a72;
+    --rosa-700:#992a5b;
+    --rosa-800:#6f1d42;
+    --text:#3a1b2a;
+    --text-soft:#80506a;
+    --weich:.3s ease;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;
+    font-weight:400;color:var(--text);
+    background:var(--rosa-50);
+    min-height:100vh;
+  }
+  h1,b,strong{font-weight:400}
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0}
+  .versteckt{display:none !important}
+
+  .seite{max-width:760px;margin:0 auto;padding:11vh 24px 30vh}
+
+  /* Menü oben rechts – unaufdringlich */
+  .oben-rechts{position:fixed;top:14px;right:16px;display:flex;align-items:center;gap:6px;z-index:30}
+  .browser-knopf{
+    height:34px;padding:0 12px;border-radius:999px;font-size:.85rem;color:var(--rosa-700);
+    border:1px solid var(--rosa-200);background:rgba(255,255,255,.7);opacity:.75;
+    display:inline-flex;align-items:center;gap:6px;transition:opacity var(--weich),background var(--weich);
+  }
+  .browser-knopf:hover{opacity:1;background:#fff}
+  .browser-knopf .pfeil{font-size:.7rem}
+  .menue-knopf{
+    width:38px;height:38px;border-radius:50%;
+    color:var(--rosa-700);opacity:.55;font-size:1.3rem;letter-spacing:1px;
+    transition:opacity var(--weich),background var(--weich);
+  }
+  .menue-knopf:hover{opacity:1;background:var(--rosa-100)}
+
+  /* Titel */
+  .titel-zeile{display:flex;align-items:center;gap:14px}
+  .titel{
+    flex:1;margin:0;font-size:2.4rem;font-weight:300;line-height:1.2;color:var(--rosa-800);
+    outline:none;border-bottom:2px solid transparent;padding:4px 0;
+    transition:border-color var(--weich);
+  }
+  .titel:focus{border-bottom-color:var(--rosa-200)}
+  .titel:empty::before{content:attr(data-platzhalter);color:#b0708f}
+  .alle-abspielen{
+    width:48px;height:48px;border-radius:50%;flex:none;
+    background:var(--rosa-600);color:#fff;display:grid;place-items:center;
+    box-shadow:0 4px 14px rgba(189,58,114,.28);
+    transition:background var(--weich),opacity var(--weich),transform var(--weich);
+  }
+  .alle-abspielen:hover{background:var(--rosa-700)}
+  .alle-abspielen:active{transform:scale(.95)}
+
+  /* Plus */
+  .plus-zeile{display:flex;align-items:center;gap:12px;margin-top:34px}
+  .plus{
+    width:44px;height:44px;border-radius:50%;flex:none;
+    border:2px dashed var(--rosa-300);color:var(--rosa-600);
+    display:grid;place-items:center;font-size:1.6rem;line-height:1;
+    transition:background var(--weich),border-color var(--weich),color var(--weich),transform var(--weich);
+  }
+  .plus:hover,.plus:focus-visible{background:var(--rosa-600);border-color:var(--rosa-600);color:#fff;outline:none}
+  .plus:active{transform:scale(.94)}
+  .plus-text{color:var(--text-soft);font-size:.95rem;opacity:0;transform:translateX(-6px);transition:opacity var(--weich),transform var(--weich)}
+  .plus-zeile:hover .plus-text,.plus:focus-visible + .plus-text{opacity:1;transform:none}
+  @media (hover:none){ .plus-text{opacity:1;transform:none} }
+
+  /* Dialogteile */
+  .teil{
+    position:relative;margin-top:30px;padding:4px 0 4px 20px;
+    border-left:3px solid var(--farbe,var(--rosa-500));
+    transition:background var(--weich),opacity var(--weich),transform var(--weich),padding var(--weich);
+    border-radius:0 12px 12px 0;
+  }
+  .teil.neu{animation:einblenden .4s ease}
+  .teil.weg{opacity:0;transform:translateY(-6px)}
+  .teil .name{font-size:.86rem;letter-spacing:.06em;text-transform:uppercase;color:var(--farbe,var(--rosa-700))}
+  .teil .text{
+    margin-top:6px;font-size:1.18rem;line-height:1.65;white-space:pre-wrap;word-wrap:break-word;
+    cursor:text;border-radius:8px;transition:background var(--weich);
+  }
+  .teil:not(.emo-modus) .text:hover{background:rgba(251,208,225,.35)}
+  .teil.spricht{background:var(--rosa-100)}
+  .teil.emo-modus{background:#fff;box-shadow:0 0 0 1px var(--rosa-200),0 6px 20px rgba(153,42,91,.08);padding:12px 16px 12px 20px}
+  .teil.emo-modus .text{cursor:text;-webkit-user-select:text;user-select:text}
+  .wort{border-radius:4px;transition:background .15s ease,box-shadow .15s ease}
+  .wort.gewaehlt{background:var(--rosa-300);box-shadow:0 0 0 2px var(--rosa-300)}
+  @media (pointer:coarse){
+    .teil.emo-modus .text{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+  }
+  .emo-hinweis{font-size:.85rem;color:var(--text-soft);margin-top:8px;animation:einblenden .3s ease}
+
+  .abschnitt{border-radius:4px;transition:background var(--weich),box-shadow var(--weich)}
+  .abschnitt.emo{padding:1px 0;border-bottom:2px solid var(--emo-farbe);background:var(--emo-bg)}
+  .abschnitt.jetzt{box-shadow:0 0 0 2px var(--rosa-500)}
+
+  .werkzeuge{display:flex;gap:6px;margin-top:10px;opacity:.6;transition:opacity var(--weich)}
+  .teil:hover .werkzeuge,.teil.emo-modus .werkzeuge,.teil.spricht .werkzeuge{opacity:1}
+  @media (hover:none){ .werkzeuge{opacity:1} }
+  .wz{
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    color:var(--rosa-700);border:1px solid var(--rosa-200);background:#fff;
+    transition:background var(--weich),color var(--weich),border-color var(--weich),transform var(--weich);
+  }
+  .wz:hover{background:var(--rosa-100)}
+  .wz:active{transform:scale(.93)}
+  .wz.an{background:var(--rosa-600);border-color:var(--rosa-600);color:#fff}
+
+  /* Eingabe */
+  .eingabe{margin-top:30px;padding-left:20px;border-left:3px solid var(--rosa-300);animation:einblenden .35s ease}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .chip{
+    font-size:.85rem;padding:4px 12px;border-radius:999px;
+    border:1px solid var(--rosa-200);color:var(--rosa-700);background:#fff;
+    transition:background var(--weich);
+  }
+  .chip:hover{background:var(--rosa-100)}
+  .eingabe input,.eingabe textarea{
+    font:inherit;color:var(--text);width:100%;border:none;outline:none;background:transparent;
+  }
+  .eingabe input{
+    font-size:.9rem;letter-spacing:.06em;text-transform:uppercase;color:var(--rosa-700);
+    padding:6px 0;border-bottom:1px solid var(--rosa-200);transition:border-color var(--weich);
+  }
+  .eingabe input::placeholder{text-transform:none;letter-spacing:0;color:#b0708f}
+  .eingabe input:focus{border-bottom-color:var(--rosa-500)}
+  .eingabe textarea{
+    margin-top:10px;font-size:1.18rem;line-height:1.65;resize:none;min-height:3.4em;
+    background:#fff;border-radius:12px;padding:10px 14px;
+    box-shadow:0 0 0 1px var(--rosa-200);transition:box-shadow var(--weich);
+  }
+  .eingabe textarea::placeholder{color:#b0708f}
+  .eingabe textarea:focus{box-shadow:0 0 0 2px var(--rosa-500)}
+  .eingabe-knoepfe{display:flex;gap:8px;margin-top:10px;align-items:center}
+  .ok{
+    height:38px;padding:0 18px;border-radius:999px;background:var(--rosa-600);color:#fff;
+    display:inline-flex;align-items:center;gap:6px;transition:background var(--weich);
+  }
+  .ok:hover{background:var(--rosa-700)}
+  .eingabe .wz.loeschen{margin-left:auto}
+  .wackeln{animation:wackeln .35s ease}
+
+  /* Emotions-Leiste über der Markierung */
+  .emo-leiste{
+    position:fixed;z-index:50;display:flex;gap:2px;padding:5px;border-radius:14px;
+    background:var(--rosa-800);box-shadow:0 8px 26px rgba(60,10,35,.3);
+    opacity:0;transform:translateY(4px);pointer-events:none;
+    transition:opacity .2s ease,transform .2s ease;
+    flex-wrap:wrap;max-width:min(560px,calc(100vw - 16px));
+  }
+  .emo-leiste.sichtbar{opacity:1;transform:none;pointer-events:auto}
+  .emo-leiste button{
+    color:#fff;font-size:.88rem;padding:7px 11px;border-radius:10px;white-space:nowrap;
+    display:inline-flex;align-items:center;gap:6px;transition:background .2s ease;
+  }
+  .emo-leiste button:hover{background:rgba(255,255,255,.14)}
+  .emo-leiste .punkt{width:10px;height:10px;border-radius:50%;background:var(--p);box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+
+  /* Popover (Stimmen, Menü) */
+  .pop{
+    position:absolute;z-index:40;background:#fff;border-radius:14px;min-width:240px;max-width:min(340px,calc(100vw - 24px));
+    box-shadow:0 0 0 1px var(--rosa-200),0 12px 32px rgba(111,29,66,.16);
+    padding:8px;animation:einblenden .25s ease;
+  }
+  .pop-kopf{padding:8px 10px 4px;color:var(--rosa-800)}
+  .pop-unter{padding:0 10px 8px;font-size:.8rem;color:var(--text-soft)}
+  .pop-liste{max-height:46vh;overflow:auto}
+  .pop button.eintrag{
+    display:flex;width:100%;text-align:left;gap:10px;align-items:center;
+    padding:9px 10px;border-radius:9px;transition:background .2s ease;
+  }
+  .pop button.eintrag:hover{background:var(--rosa-100)}
+  .pop .sprache{margin-left:auto;font-size:.78rem;color:var(--text-soft)}
+  .pop .gewaehlt{width:8px;height:8px;border-radius:50%;background:var(--rosa-600);flex:none}
+  .pop .leerpunkt{width:8px;flex:none}
+  .pop .mehr{font-size:.85rem;color:var(--rosa-700);padding:8px 10px;width:100%;text-align:left;border-radius:9px}
+  .pop .mehr:hover{background:var(--rosa-100)}
+
+  .pop-gruppe{font-size:.75rem;letter-spacing:.07em;text-transform:uppercase;color:var(--rosa-700);padding:12px 10px 4px}
+  .pop .zweizeilig{display:flex;flex-direction:column;min-width:0}
+  .pop .info{font-size:.78rem;color:var(--text-soft)}
+  .pop .status{margin-left:auto;font-size:.78rem;color:var(--text-soft);white-space:nowrap;padding-left:8px}
+  .pop .status.bereit{color:#2d7a3e}
+  .sprecher-wahl{display:flex;align-items:center;gap:6px;padding:2px 10px 10px 28px;font-size:.85rem;color:var(--text-soft)}
+  .sprecher-wahl .wz{width:28px;height:28px;font-size:.9rem}
+  .sprecher-wahl .nr{min-width:2.4em;text-align:center;color:var(--rosa-800)}
+  .lade-pille{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);z-index:55;
+    background:#fff;color:var(--rosa-800);border-radius:999px;padding:10px 18px;font-size:.9rem;
+    box-shadow:0 0 0 1px var(--rosa-200),0 10px 28px rgba(111,29,66,.16);
+    display:flex;align-items:center;gap:12px;opacity:0;pointer-events:none;
+    transition:opacity .35s ease,transform .35s ease;
+  }
+  .lade-pille.sichtbar{opacity:1;transform:translate(-50%,0)}
+  .lade-pille .balken{width:110px;height:6px;border-radius:99px;background:var(--rosa-100);overflow:hidden}
+  .lade-pille .balken div{height:100%;width:0;background:var(--rosa-600);transition:width .3s ease}
+  .toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);
+    background:var(--rosa-800);color:#fff;padding:10px 18px;border-radius:999px;font-size:.92rem;
+    opacity:0;pointer-events:none;transition:opacity .35s ease,transform .35s ease;z-index:60;
+  }
+  .toast.sichtbar{opacity:1;transform:translate(-50%,0)}
+
+  @keyframes einblenden{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes wackeln{0%,100%{transform:none}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+  @media (max-width:560px){
+    .seite{padding-top:9vh}
+    .titel{font-size:1.9rem}
+  }
+</style>
+</head>
+<body>
+
+<div class="oben-rechts">
+  <button class="menue-knopf" id="menueKnopf" title="Datei" aria-label="Datei-Menü">⋯</button>
+</div>
+
+<div class="seite">
+  <div class="titel-zeile">
+    <h1 class="titel" id="titel" contenteditable="true" spellcheck="false" data-platzhalter="Titel des Dialoges"></h1>
+    <button class="alle-abspielen versteckt" id="alleAbspielen" title="Ganzen Dialog abspielen" aria-label="Ganzen Dialog abspielen"></button>
+  </div>
+
+  <div id="teile"></div>
+
+  <div class="plus-zeile" id="plusZeile">
+    <button class="plus" id="plus" aria-label="Charakter hinzufügen">+</button>
+    <span class="plus-text">Charakter hinzufügen</span>
+  </div>
+</div>
+
+<div class="emo-leiste" id="emoLeiste" role="toolbar" aria-label="Emotion wählen"></div>
+<div class="toast" id="toast"></div>
+<div class="lade-pille" id="ladePille"><span id="ladeText"></span><div class="balken"><div id="ladeBalken"></div></div></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= Voreinstellungen ================= */
+  const SCHLUESSEL = "dialogStudio.v2";
+  const synth = window.speechSynthesis || null;
+  const FARBEN = ["#bd3a72","#6a4fc4","#1d7f74","#b25a12","#2f6fb8","#8e2a5c","#4f7a1f"];
+  const PAUSE_ZWISCHEN_TEILEN = 450; // ms
+
+  const NEUTRAL = { rate:1, pitch:1, vol:1, vor:0, nach:0, zerlegung:null, luecke:0, t:x => x };
+  /* Emotions-Presets.
+     rate/pitch/volume setzen nicht alle Stimmen um (v. a. Online-/Natural-Stimmen ignorieren Tonhöhe und Lautstärke).
+     Deshalb arbeitet jedes Preset zusätzlich mit Mitteln, die jede Stimme hörbar macht:
+     – zerlegung "woerter": jedes Wort einzeln gesprochen (abgehackt, nachdrücklich)
+     – zerlegung "phrasen": an Satzzeichen getrennt, mit echten Pausen dazwischen
+     – Text-Aufbereitung (Ausrufezeichen, Stottern) nur für die Ausgabe, der sichtbare Text bleibt gleich */
+  const stottern = x => x.replace(/^(\s*)(\S+)/, (m, ws, w) => ws + w.replace(/[,.!?]+$/,"") + " … " + w.charAt(0).toLowerCase() + w.slice(1));
+  const EMO = {
+    freudig:   { name:"Freudig",   farbe:"#e0920a", bg:"#fff0cf", rate:1.2,  pitch:1.8,  vol:1,    vor:0,   nach:150,
+                 zerlegung:null,      luecke:0,   t:x => x.replace(/\.(\s|$)/g,"!$1") },
+    aufgeregt: { name:"Aufgeregt", farbe:"#d4558b", bg:"#ffe3ee", rate:1.55, pitch:1.6,  vol:1,    vor:0,   nach:80,
+                 zerlegung:null,      luecke:0,   t:x => x.replace(/\.(\s|$)/g,"!$1") },
+    traurig:   { name:"Traurig",   farbe:"#4a78c2", bg:"#e3ecfa", rate:0.7,  pitch:0.55, vol:0.6,  vor:350, nach:450,
+                 zerlegung:"phrasen", luecke:550, t:x => x.replace(/!/g,".") },
+    wuetend:   { name:"Wütend",    farbe:"#c62828", bg:"#fde0e0", rate:1.2,  pitch:0.6,  vol:1,    vor:0,   nach:200,
+                 zerlegung:"woerter", luecke:40,  t:x => x.replace(/\.(\s|$)/g,"!$1") },
+    betont:    { name:"Betont",    farbe:"#8a5a2b", bg:"#f5e8da", rate:0.85, pitch:1.1,  vol:1,    vor:150, nach:200,
+                 zerlegung:"woerter", luecke:200, t:x => x },
+    aengstlich:{ name:"Ängstlich", farbe:"#7b5cd6", bg:"#ece6fb", rate:1.35, pitch:1.6,  vol:0.7,  vor:250, nach:250,
+                 zerlegung:"phrasen", luecke:350, t:stottern },
+    fluesternd:{ name:"Flüsternd", farbe:"#1d7f74", bg:"#dcf3ee", rate:0.8,  pitch:0.5,  vol:0.2,  vor:250, nach:300,
+                 zerlegung:"phrasen", luecke:300, t:x => x.replace(/!/g,".") },
+    angewidert:{ name:"Angewidert",farbe:"#6b7a1e", bg:"#eef2d6", rate:0.9,  pitch:0.65, vol:1,    vor:150, nach:250,
+                 zerlegung:"phrasen", luecke:250, t:x => x.replace(/!/g,".") },
+    betrunken: { name:"Betrunken", farbe:"#b0532a", bg:"#fbe6dc", rate:0.75, pitch:0.85, vol:1,    vor:100, nach:250,
+                 zerlegung:"phrasen", luecke:180, t:x => x.replace(/s(t|\b)/g,"sch$1") },
+    ruhig:     { name:"Ruhig",     farbe:"#5f7d2c", bg:"#ebf3dc", rate:0.78, pitch:0.85, vol:0.8,  vor:150, nach:300,
+                 zerlegung:"phrasen", luecke:380, t:x => x.replace(/!/g,".") }
+  };
+
+
+  /* ---------- Browser-Presets ----------
+     Werte je Emotion: [rate, pitch, volume, Pause davor ms, Pause danach ms, Zerlegung, Lücke zwischen Teilen ms]
+     Chrome:  Google-Stimmen setzen Tempo und Tonhöhe um, Lautstärke kaum → Tonhöhe und Rhythmus tragen.
+     Edge:    Natural-Stimmen ignorieren Tonhöhe und Lautstärke, Tempo wirkt → stärkere Tempo-Unterschiede, längere Pausen.
+     Firefox: nutzt die Systemstimmen; Tonhöhe wirkt gut, hohe Tempowerte werden schnell zu schnell → gemäßigtes Tempo.
+     Safari:  Tonhöhe und Lautstärke wirken stark, jede neue Äußerung startet mit spürbarer Verzögerung
+              → kaum Wort-für-Wort-Zerlegung, Nachdruck über Satzzeichen. */
+  const BROWSER = {
+    chrome:  { name:"Chrome",  werte:{
+      freudig:[1.12,1.3,1,0,150,null,0],            aufgeregt:[1.28,1.25,1,0,80,null,0],
+      traurig:[0.82,0.8,0.75,300,400,"phrasen",450], wuetend:[1.1,0.85,1,0,200,"phrasen",120],
+      betont:[0.9,1.05,1,150,200,"phrasen",220],     aengstlich:[1.18,1.25,0.8,200,250,"phrasen",300],
+      fluesternd:[0.88,0.9,0.35,250,300,"phrasen",250], angewidert:[0.92,0.85,1,150,250,"phrasen",250],
+      betrunken:[0.82,0.9,1,100,250,"phrasen",180],  ruhig:[0.86,0.92,0.85,150,300,"phrasen",320] } },
+    edge:    { name:"Edge",    werte:{
+      freudig:[1.18,1.3,1,0,150,null,0],            aufgeregt:[1.35,1.25,1,0,80,null,0],
+      traurig:[0.78,0.8,0.75,350,450,"phrasen",550], wuetend:[1.15,0.85,1,0,200,"phrasen",100],
+      betont:[0.88,1.05,1,200,250,"phrasen",280],    aengstlich:[1.22,1.25,0.8,250,250,"phrasen",350],
+      fluesternd:[0.85,0.9,0.35,300,350,"phrasen",320], angewidert:[0.9,0.85,1,200,300,"phrasen",300],
+      betrunken:[0.76,0.9,1,150,300,"phrasen",220],  ruhig:[0.82,0.92,0.85,200,350,"phrasen",380] } },
+    firefox: { name:"Firefox", werte:{
+      freudig:[1.08,1.3,1,0,150,null,0],            aufgeregt:[1.2,1.25,1,0,80,null,0],
+      traurig:[0.85,0.8,0.75,300,400,"phrasen",450], wuetend:[1.06,0.85,1,0,200,"phrasen",120],
+      betont:[0.92,1.05,1,150,200,"phrasen",220],    aengstlich:[1.12,1.25,0.8,200,250,"phrasen",300],
+      fluesternd:[0.9,0.9,0.35,250,300,"phrasen",250], angewidert:[0.94,0.85,1,150,250,"phrasen",250],
+      betrunken:[0.85,0.9,1,100,250,"phrasen",180],  ruhig:[0.88,0.92,0.85,150,300,"phrasen",320] } },
+    safari:  { name:"Safari",  werte:{
+      freudig:[1.06,1.2,1,0,150,null,0],            aufgeregt:[1.2,1.2,1,0,60,null,0],
+      traurig:[0.85,0.85,0.75,300,400,"phrasen",400], wuetend:[1.06,0.88,1,0,200,"phrasen",60],
+      betont:[0.9,1.05,1,150,200,"phrasen",180],     aengstlich:[1.12,1.2,0.8,200,250,"phrasen",250],
+      fluesternd:[0.9,0.92,0.3,250,300,"phrasen",200], angewidert:[0.92,0.88,1,150,250,"phrasen",200],
+      betrunken:[0.85,0.92,1,100,250,"phrasen",150], ruhig:[0.88,0.94,0.85,150,300,"phrasen",280] },
+      texte:{ wuetend: x => x.replace(/,\s*/g,"! ").replace(/\.(\s|$)/g,"!$1") } }
+  };
+  const BROWSER_SCHLUESSEL = "dialogStudio.browser";
+  for(const e of Object.values(EMO)) e.tBasis = e.t;
+  function browserErkennen(){
+    const ua = navigator.userAgent;
+    if(/Edg\//.test(ua)) return "edge";
+    if(/CriOS|FxiOS|EdgiOS/.test(ua)) return "safari";           // auf iPhone/iPad sprechen alle Browser über Safaris Technik
+    if(/Firefox\//.test(ua)) return "firefox";
+    if(/Safari\//.test(ua) && !/Chrome|Chromium/.test(ua)) return "safari";
+    return "chrome";
+  }
+  let browserWahl = "auto";
+  try{ browserWahl = localStorage.getItem(BROWSER_SCHLUESSEL) || "auto"; }catch(e){}
+  const aktiverBrowser = () => BROWSER[browserWahl] ? browserWahl : browserErkennen();
+  function presetsAnwenden(){
+    const b = BROWSER[aktiverBrowser()];
+    for(const [k, w] of Object.entries(b.werte)){
+      const e = EMO[k]; if(!e) continue;
+      [e.rate, e.pitch, e.vol, e.vor, e.nach, e.zerlegung, e.luecke] = w;
+      e.t = (b.texte && b.texte[k]) || e.tBasis;
+    }
+    const knopf = document.getElementById("browserKnopf");
+    if(knopf) knopf.innerHTML = "";
+    if(knopf) knopf.append(b.name + (browserWahl === "auto" ? " (erkannt)" : ""), Object.assign(document.createElement("span"), { className:"pfeil", textContent:"▾" }));
+  }
+
+/* Piper-Engine (wird später in die App übernommen) */
+const PIPER_BASIS = {
+  ORT:  "https://cdnjs.cloudflare.com/ajax/libs/onnxruntime-web/1.18.0/",
+  PHON: "https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/",
+  HF:   "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+};
+const piper = (() => {
+  /* Offline-Fassung: Bausteine und Stimmen stecken als <script type="text/plain"> in der Datei */
+  const eingebettet = id => { const e = document.getElementById(id); return e ? e.textContent.trim() : null; };
+  async function b64Bytes(b64){
+    try{
+      const r = await fetch("data:application/octet-stream;base64," + b64);
+      return new Uint8Array(await r.arrayBuffer());
+    }catch(e){
+      const bin = atob(b64), u = new Uint8Array(bin.length);
+      for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      return u;
+    }
+  }
+  // eingebettete Daten: Base64, teils zusätzlich gzip-gepackt (data-gzip)
+  async function bytesVon(id){
+    const b = await b64Bytes(eingebettet(id));
+    const e = document.getElementById(id);
+    if(!e || !e.dataset.gzip) return b;
+    const strom = new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Uint8Array(await new Response(strom).arrayBuffer());
+  }
+  const blobs = {};
+  function blobUrl(id, typ){
+    if(!blobs[id]) blobs[id] = bytesVon(id).then(b => URL.createObjectURL(new Blob([b], { type:typ })));
+    return blobs[id];
+  }
+  const skripte = {};
+  function skript(url, eingebautId){
+    if(!skripte[url]) skripte[url] = new Promise((ok, fehler) => {
+      const s = document.createElement("script");
+      const code = eingebautId && eingebettet(eingebautId);
+      if(code){ s.textContent = code; document.head.append(s); ok(); return; }
+      s.src = url; s.onload = ok; s.onerror = () => { delete skripte[url]; fehler(new Error("Laden fehlgeschlagen: " + url)); };
+      document.head.append(s);
+    });
+    return skripte[url];
+  }
+  const istEingebaut = pfad => !!document.getElementById("modell:" + pfad);
+  let ortBereit = null;
+  function ortLaden(){
+    if(!ortBereit) ortBereit = skript(PIPER_BASIS.ORT + "ort.min.js", "baustein:ort-js").then(async () => {
+      if(eingebettet("baustein:ort-wasm")){
+        const url = await blobUrl("baustein:ort-wasm", "application/wasm");
+        ort.env.wasm.wasmPaths = { "ort-wasm-simd.wasm":url, "ort-wasm.wasm":url };
+      }else ort.env.wasm.wasmPaths = PIPER_BASIS.ORT;
+      ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+    });
+    return ortBereit;
+  }
+  let modulP = null, ausgabe = [];
+  function phonModul(){
+    if(!modulP) modulP = skript(PIPER_BASIS.PHON + "piper_phonemize.js", "baustein:phon-js").then(async () => {
+      let wasmUrl = PIPER_BASIS.PHON + "piper_phonemize.wasm", dataUrl = PIPER_BASIS.PHON + "piper_phonemize.data";
+      if(eingebettet("baustein:phon-wasm")){
+        wasmUrl = await blobUrl("baustein:phon-wasm", "application/wasm");
+        dataUrl = await blobUrl("baustein:phon-data", "application/octet-stream");
+      }
+      return createPiperPhonemize({
+        print: z => ausgabe.push(z),
+        printErr: () => {},
+        noInitialRun: true,
+        locateFile: u => u.endsWith(".wasm") ? wasmUrl : u.endsWith(".data") ? dataUrl : u
+      });
+    });
+    return modulP;
+  }
+  async function phonemisieren(text, sprache){
+    const m = await phonModul();
+    ausgabe = [];
+    m.callMain(["-l", sprache, "--input", JSON.stringify([{ text }]), "--espeak_data", "/espeak-ng-data"]);
+    const laute = [];
+    ausgabe.forEach(z => { try{ laute.push(...JSON.parse(z).phonemes); }catch(e){} });
+    return laute;
+  }
+  async function holen(url, fortschritt){
+    let cache = null;
+    try{
+      cache = await caches.open("piper-stimmen-v1");
+      const r = await cache.match(url);
+      if(r){ fortschritt && fortschritt(1); return await r.arrayBuffer(); }
+    }catch(e){ cache = null; }
+    const res = await fetch(url);
+    if(!res.ok) throw new Error("Download fehlgeschlagen (" + res.status + ")");
+    const gesamt = +res.headers.get("content-length") || 0;
+    let puffer;
+    if(res.body && res.body.getReader && gesamt){
+      const leser = res.body.getReader(), teile = []; let geladen = 0;
+      for(;;){
+        const { done, value } = await leser.read();
+        if(done) break;
+        teile.push(value); geladen += value.length;
+        fortschritt && fortschritt(geladen / gesamt);
+      }
+      puffer = new Uint8Array(geladen); let o = 0;
+      teile.forEach(t => { puffer.set(t, o); o += t.length; });
+      puffer = puffer.buffer;
+    }else{
+      puffer = await res.arrayBuffer();
+    }
+    fortschritt && fortschritt(1);
+    try{ cache && await cache.put(url, new Response(puffer.slice(0))); }catch(e){}
+    return puffer;
+  }
+  async function istGespeichert(pfad){
+    if(istEingebaut(pfad)) return true;
+    try{ const c = await caches.open("piper-stimmen-v1"); return !!(await c.match(PIPER_BASIS.HF + pfad + ".onnx")); }catch(e){ return false; }
+  }
+  const modelle = {};
+  function modell(pfad){
+    if(!modelle[pfad]) modelle[pfad] = (async () => {
+      await ortLaden();
+      const phon = phonModul();   // parallel mitladen
+      let cfg, daten;
+      if(istEingebaut(pfad)){
+        melden(pfad, "vorbereiten");
+        cfg = JSON.parse(eingebettet("konfig:" + pfad));
+        daten = await bytesVon("modell:" + pfad);
+      }else{
+        cfg = JSON.parse(new TextDecoder().decode(await holen(PIPER_BASIS.HF + pfad + ".onnx.json")));
+        melden(pfad, 0);
+        daten = await holen(PIPER_BASIS.HF + pfad + ".onnx", a => melden(pfad, a));
+      }
+      melden(pfad, "vorbereiten");
+      const sitzung = await ort.InferenceSession.create(daten, { executionProviders:["wasm"] });
+      await phon;
+      melden(pfad, "fertig");
+      return { cfg, sitzung };
+    })().catch(e => { delete modelle[pfad]; melden(pfad, "fehler"); throw e; });
+    return modelle[pfad];
+  }
+  let melden = () => {};
+  let kette = Promise.resolve();
+  function sprechen(pfad, text, { sprecher = 0, laenge = 1, ausdruck = 1, rhythmus = 1 } = {}){
+    const auftrag = kette.then(async () => {
+      const { cfg, sitzung } = await modell(pfad);
+      // Laute über die Tabelle der jeweiligen Stimme in Zahlen übersetzen (jede Stimme hat ihre eigene)
+      const laute = await phonemisieren(text, cfg.espeak.voice);
+      const karte = cfg.phoneme_id_map, nr = z => karte[z] ? karte[z][0] : null;
+      const ids = [nr("^"), nr("_")];
+      laute.forEach((z, i) => {
+        const n = nr(z);
+        if(n === null) return;
+        ids.push(n, nr("_"));
+        if(/[.!?]/.test(z) && i < laute.length - 1) ids.push(nr("$"), nr("^"), nr("_"));
+      });
+      ids.push(nr("$"));
+      if(ids.length <= 4) return { pcm:new Float32Array(0), rate:cfg.audio.sample_rate };
+      if(!ids.length) return { pcm:new Float32Array(0), rate:cfg.audio.sample_rate };
+      const inf = cfg.inference;
+      const feeds = {
+        input: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
+        input_lengths: new ort.Tensor("int64", BigInt64Array.from([BigInt(ids.length)]), [1]),
+        scales: new ort.Tensor("float32", Float32Array.from([inf.noise_scale * ausdruck, inf.length_scale * laenge, inf.noise_w * rhythmus]), [3])
+      };
+      if(cfg.num_speakers > 1) feeds.sid = new ort.Tensor("int64", BigInt64Array.from([BigInt(sprecher)]), [1]);
+      const aus = await sitzung.run(feeds);
+      return { pcm:aus.output.data, rate:cfg.audio.sample_rate };
+    });
+    kette = auftrag.catch(() => {});
+    return auftrag;
+  }
+  return { modell, sprechen, istGespeichert, istEingebaut, phonemisieren, geladen: pfad => !!modelle[pfad], setMelden: fn => { melden = fn; } };
+})();
+
+  /* Natürliche Stimmen (Piper, frei, laufen im Browser; Download einmalig) */
+  const PIPER_STIMMEN = {
+    thorsten_emo:{ name:"Thorsten", info:"männlich · echte Emotionen", pfad:"de/de_DE/thorsten_emotional/medium/de_DE-thorsten_emotional-medium", mb:77, emotional:true },
+    kerstin:     { name:"Kerstin",  info:"weiblich",                   pfad:"de/de_DE/kerstin/medium/de_DE-kerstin-medium", mb:63 },
+    ramona:      { name:"Ramona",   info:"weiblich",                   pfad:"de/de_DE/ramona/low/de_DE-ramona-low", mb:63 },
+    eva:         { name:"Eva",      info:"weiblich · klein, schlichtere Qualität", pfad:"de/de_DE/eva_k/x_low/de_DE-eva_k-x_low", mb:21 },
+    thorsten:    { name:"Thorsten (klar)", info:"männlich",            pfad:"de/de_DE/thorsten/medium/de_DE-thorsten-medium", mb:63 },
+    karlsson:    { name:"Karlsson", info:"männlich",                   pfad:"de/de_DE/karlsson/low/de_DE-karlsson-low", mb:63 },
+    pavoque:     { name:"Pavoque",  info:"männlich",                   pfad:"de/de_DE/pavoque/low/de_DE-pavoque-low", mb:63 },
+    mls:         { name:"Stimmen-Sammlung", info:"236 verschiedene Sprecherinnen und Sprecher", pfad:"de/de_DE/mls/medium/de_DE-mls-medium", mb:77, viele:236 }
+  };
+  // Thorsten (emotional) hat echte Emotionen als eigene Sprecher: 0 amüsiert, 1 wütend, 2 angewidert, 3 betrunken, 4 neutral, 5 schläfrig, 6 überrascht, 7 flüsternd
+  const THORSTEN_EMO = {
+    neutral:{sp:4}, freudig:{sp:0}, aufgeregt:{sp:6,laenge:.92}, traurig:{sp:5,laenge:1.1,gain:.85,z:"phrasen",luecke:350},
+    wuetend:{sp:1}, betont:{sp:1,laenge:1.1,z:"phrasen",luecke:200}, aengstlich:{sp:6,laenge:.92,z:"phrasen",luecke:250},
+    fluesternd:{sp:7}, ruhig:{sp:5,z:"phrasen",luecke:300}, angewidert:{sp:2}, betrunken:{sp:3}
+  };
+  /* Für die übrigen natürlichen Stimmen. Keine Tonhöhenverschiebung (die verfremdet die Stimme),
+     sondern Piper-eigene Regler:
+     laenge   = Sprechtempo (größer = langsamer)
+     ausdruck = Lebendigkeit der Satzmelodie (größer = bewegter, kleiner = flacher)
+     rhythmus = Unregelmäßigkeit der Silbenlängen (größer = ungleichmäßiger)
+     dazu Lautstärke, echte Pausen und Satzzeichen. */
+  const PIPER_EMO = {
+    neutral:   { laenge:1,    ausdruck:1,    rhythmus:1,    gain:1 },
+    freudig:   { laenge:.93,  ausdruck:1.35, rhythmus:1.15, gain:1 },
+    aufgeregt: { laenge:.84,  ausdruck:1.4,  rhythmus:1.25, gain:1 },
+    traurig:   { laenge:1.22, ausdruck:.7,   rhythmus:.85,  gain:.8,  z:"phrasen", luecke:450 },
+    wuetend:   { laenge:.93,  ausdruck:1.25, rhythmus:.8,   gain:1,   z:"phrasen", luecke:100 },
+    betont:    { laenge:1.12, ausdruck:1.1,  rhythmus:.7,   gain:1,   z:"phrasen", luecke:220 },
+    aengstlich:{ laenge:.9,   ausdruck:1.45, rhythmus:1.35, gain:.85, z:"phrasen", luecke:250 },
+    fluesternd:{ laenge:1.08, ausdruck:.65,  rhythmus:.85,  gain:.45, z:"phrasen", luecke:250 },
+    ruhig:     { laenge:1.14, ausdruck:.75,  rhythmus:.85,  gain:.9,  z:"phrasen", luecke:300 },
+    angewidert:{ laenge:1.08, ausdruck:1.1,  rhythmus:1,    gain:1,   z:"phrasen", luecke:250 },
+    betrunken: { laenge:1.28, ausdruck:1.6,  rhythmus:1.6,  gain:1,   z:"phrasen", luecke:150 }
+  };
+
+  const ICON = {
+    play:'<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
+    stop:'<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
+    playGross:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
+    stopGross:'<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
+    buste:'<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.6-4.6 4.2-7.2 8.5-7.2s7.9 2.6 8.5 7.2z"/></svg>',
+    plus:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    haken:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    kreuz:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    eimer:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg>'
+  };
+
+  /* ================= Zustand ================= */
+  let D = { titel:"", figuren:[], teile:[] };
+  let ui = { eingabe:null, emoTeil:null };   // eingabe: null | "neu" | teil-id
+  let stimmen = [];
+  const schonGezeigt = new Set();
+
+  /* ================= Hilfen ================= */
+  const $ = s => document.querySelector(s);
+  const id = () => Math.random().toString(36).slice(2,10);
+  function el(tag, attrs, ...kinder){
+    const e = document.createElement(tag);
+    for(const [k,v] of Object.entries(attrs || {})){
+      if(k === "class") e.className = v;
+      else if(k === "html") e.innerHTML = v;
+      else if(k === "style") e.style.cssText = v;
+      else if(k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else if(v != null && v !== false) e.setAttribute(k, v);
+    }
+    kinder.forEach(c => c != null && e.append(c.nodeType ? c : document.createTextNode(c)));
+    return e;
+  }
+  let toastT;
+  function toast(t){
+    const e = $("#toast"); e.textContent = t; e.classList.add("sichtbar");
+    clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("sichtbar"), 2300);
+  }
+  function ladeHinweis(name, anteil){
+    const pille = document.getElementById("ladePille");
+    if(!pille) return;
+    if(name === null){ pille.classList.remove("sichtbar"); return; }
+    if(name !== undefined) pille.dataset.name = name;
+    const n = pille.dataset.name || "Stimme";
+    let text;
+    if(anteil === "vorbereiten") text = n + " wird vorbereitet …";
+    else text = n + " wird geladen … " + Math.round((anteil || 0) * 100) + " %";
+    document.getElementById("ladeText").textContent = text;
+    document.getElementById("ladeBalken").style.width = (anteil === "vorbereiten" ? 100 : Math.round((anteil || 0) * 100)) + "%";
+    pille.classList.add("sichtbar");
+  }
+  const figur = fid => D.figuren.find(f => f.id === fid);
+  const teil  = tid => D.teile.find(t => t.id === tid);
+
+  function speichern(){
+    try{ localStorage.setItem(SCHLUESSEL, JSON.stringify(D)); }catch(e){}
+  }
+  function laden(){
+    try{
+      const d = JSON.parse(localStorage.getItem(SCHLUESSEL) || "null");
+      return d ? pruefen(d) : null;
+    }catch(e){ return null; }
+  }
+  function pruefen(d){
+    if(!d || !Array.isArray(d.figuren) || !Array.isArray(d.teile)) throw new Error("Format");
+    const figuren = d.figuren.map((f,i) => ({ id:String(f.id||id()), name:String(f.name||"Figur"), stimme:String(f.stimme||""), farbe:f.farbe||FARBEN[i%FARBEN.length] }));
+    const ids = new Set(figuren.map(f => f.id));
+    const teile = d.teile.filter(t => ids.has(String(t.figur))).map(t => {
+      const text = String(t.text||"");
+      const spans = (Array.isArray(t.spans)?t.spans:[]).filter(s => EMO[s.emo] && s.s>=0 && s.e<=text.length && s.e>s.s)
+        .map(s => ({ s:+s.s, e:+s.e, emo:s.emo }));
+      return { id:String(t.id||id()), figur:String(t.figur), text, spans };
+    });
+    return { titel:String(d.titel||""), figuren, teile };
+  }
+  function unbenutzteFigurenEntfernen(){
+    const benutzt = new Set(D.teile.map(t => t.figur));
+    D.figuren = D.figuren.filter(f => benutzt.has(f.id));
+  }
+
+  /* ================= Stimmen ================= */
+  const istDeutsch = s => s.lang.toLowerCase().startsWith("de");
+  function stimmenLaden(){
+    if(!synth) return;
+    const v = synth.getVoices();
+    if(!v.length) return;
+    stimmen = v.slice().sort((a,b) => (istDeutsch(a)?0:1)-(istDeutsch(b)?0:1) || a.name.localeCompare(b.name));
+    D.figuren.forEach(f => { if(!istPiper(f.stimme) && !stimmen.some(s => s.voiceURI === f.stimme)) f.stimme = freieStimme(f.id); });
+  }
+  function freieStimme(ausser){
+    const pool = stimmen.filter(istDeutsch).length ? stimmen.filter(istDeutsch) : stimmen;
+    if(!pool.length) return "";
+    const belegt = new Set(D.figuren.filter(f => f.id !== ausser).map(f => f.stimme));
+    const frei = pool.find(s => !belegt.has(s.voiceURI));
+    return (frei || pool[D.figuren.length % pool.length]).voiceURI;
+  }
+  const istPiper = id => typeof id === "string" && id.startsWith("piper:") && !!PIPER_STIMMEN[id.slice(6).split("#")[0]];
+  function stimmeAufloesen(id){
+    if(istPiper(id)){
+      const [key, nr] = id.slice(6).split("#");
+      return { art:"piper", key, sprecher: Math.max(0, parseInt(nr || "0", 10) || 0) };
+    }
+    const voice = stimmen.find(s => s.voiceURI === id) || stimmen.find(istDeutsch) || null;
+    return { art:"browser", voice };
+  }
+  // Emotionen gibt es nur bei Thorsten (echte Emotionen im Modell)
+  function hatEmotionen(stimmeId){
+    const st = stimmeAufloesen(stimmeId);
+    return st.art === "piper" && !!PIPER_STIMMEN[st.key].emotional;
+  }
+  function stimmenName(f){
+    const st = stimmeAufloesen(f.stimme);
+    if(st.art === "piper"){ const p = PIPER_STIMMEN[st.key]; return p.name + (p.viele ? " Nr. " + (st.sprecher + 1) : ""); }
+    return st.voice ? st.voice.name : "Standardstimme";
+  }
+  function stimmeVon(f){
+    return (f && stimmen.find(s => s.voiceURI === f.stimme)) || stimmen.find(istDeutsch) || null;
+  }
+
+  /* ================= Abschnitte / Emotionen ================= */
+  function zeichenEmos(t){
+    const a = new Array(t.text.length).fill(null);
+    t.spans.forEach(sp => { for(let k=sp.s; k<sp.e && k<a.length; k++) a[k] = sp.emo; });
+    return a;
+  }
+  function abschnitte(t){
+    const a = zeichenEmos(t), out = [];
+    if(!a.length) return out;
+    let start = 0, akt = a[0];
+    for(let k=1; k<=a.length; k++){
+      const v = k < a.length ? a[k] : "__ende";
+      if(v !== akt){ out.push({ s:start, e:k, emo:akt }); akt = v; start = k; }
+    }
+    return out;
+  }
+  function emotionSetzen(t, s, e, emo){
+    const a = zeichenEmos(t);
+    for(let k=s; k<e; k++) a[k] = emo;
+    const spans = [];
+    let start = 0, akt = a[0];
+    for(let k=1; k<=a.length; k++){
+      const v = k < a.length ? a[k] : "__ende";
+      if(v !== akt){ if(akt) spans.push({ s:start, e:k, emo:akt }); akt = v; start = k; }
+    }
+    t.spans = spans;
+  }
+
+  /* ================= Zeichnen ================= */
+  function zeichnen(){
+    const titel = $("#titel");
+    if(document.activeElement !== titel && titel.textContent !== D.titel) titel.textContent = D.titel;
+
+    const box = $("#teile");
+    box.innerHTML = "";
+    D.teile.forEach(t => box.append(ui.eingabe === t.id ? eingabeEl(t) : teilEl(t)));
+    if(ui.eingabe === "neu") box.append(eingabeEl(null));
+
+    $("#plusZeile").classList.toggle("versteckt", ui.eingabe !== null);
+    $("#alleAbspielen").classList.toggle("versteckt", D.teile.length === 0);
+    knoepfeAktualisieren();
+    hervorhebungErneuern();
+  }
+
+  function teilEl(t){
+    const f = figur(t.figur) || { name:"?", farbe:FARBEN[0], stimme:"" };
+    const emoMoeglich = hatEmotionen(f.stimme);
+    const istEmo = emoMoeglich && ui.emoTeil === t.id;
+
+    const text = el("div", { class:"text" });
+    abschnitte(t).forEach((a, i) => {
+      const zeigen = a.emo && emoMoeglich;
+      const span = el("span", { class:"abschnitt" + (zeigen ? " emo" : ""), "data-seg":String(i) });
+      if(istEmo){
+        // im Markier-Modus: jedes Wort einzeln antippbar (für Handy und Tablet)
+        const stueck = t.text.slice(a.s, a.e), re = /\S+|\s+/g; let m;
+        while((m = re.exec(stueck))){
+          if(/^\s/.test(m[0])) span.append(document.createTextNode(m[0]));
+          else span.append(el("span", { class:"wort", "data-s":String(a.s + m.index), "data-e":String(a.s + m.index + m[0].length) }, m[0]));
+        }
+      }else span.textContent = t.text.slice(a.s, a.e);
+      if(zeigen){
+        span.style.setProperty("--emo-farbe", EMO[a.emo].farbe);
+        span.style.setProperty("--emo-bg", EMO[a.emo].bg);
+        span.title = EMO[a.emo].name;
+      }
+      text.append(span);
+    });
+    if(istEmo) beruehrungsAuswahl(text, t);
+    text.addEventListener("click", () => { if(!istEmo){ ui.eingabe = t.id; ui.emoTeil = null; zeichnen(); fokusEingabe(); } });
+
+    const buste = el("button", { class:"wz", title:"Stimme auswählen", "aria-label":"Stimme für " + f.name + " auswählen", html:ICON.buste,
+      onclick: e => { e.stopPropagation(); stimmenPop(e.currentTarget, f); } });
+    const play = el("button", { class:"wz abspielen", "data-teil":t.id, title:"Abspielen", "aria-label":"Abspielen", html:ICON.play,
+      onclick: () => { if(wg.modus === "teil" && wg.teil === t.id) stopp(); else starten("teil", t.id); } });
+    const plus = el("button", { class:"wz" + (istEmo ? " an" : ""), title: istEmo ? "Fertig" : "Emotionen hinzufügen",
+      "aria-label": istEmo ? "Emotionen fertig" : "Emotionen hinzufügen", html: istEmo ? ICON.haken : ICON.plus,
+      onclick: e => {
+        if(!emoMoeglich){ emotionsHinweis(e.currentTarget, f); return; }
+        ui.emoTeil = istEmo ? null : t.id; leisteVerstecken(); zeichnen();
+      } });
+
+    const kinder = [
+      el("div", { class:"name" }, f.name),
+      text,
+      istEmo ? el("div", { class:"emo-hinweis" }, window.matchMedia("(pointer:coarse)").matches
+        ? "Wische über die Wörter oder tippe erst das erste, dann das letzte Wort an. Darüber erscheinen die Emotionen."
+        : "Markiere eine Textstelle und wähle darüber eine Emotion.") : null,
+      el("div", { class:"werkzeuge" }, buste, play, plus)
+    ];
+    const box = el("div", { class:"teil" + (istEmo ? " emo-modus" : "") + (schonGezeigt.has(t.id) ? "" : " neu"), "data-id":t.id }, ...kinder);
+    box.style.setProperty("--farbe", f.farbe);
+    schonGezeigt.add(t.id);
+    return box;
+  }
+
+  function eingabeEl(t){
+    const f = t ? figur(t.figur) : null;
+    const name = el("input", { type:"text", placeholder:"Name des Charakters", "aria-label":"Name des Charakters", maxlength:"40" });
+    name.value = f ? f.name : "";
+    const text = el("textarea", { rows:"2", placeholder:"Was sagt dieser Charakter?", "aria-label":"Dialog-Text" });
+    text.value = t ? t.text : "";
+    const autoHoehe = () => { text.style.height = "auto"; text.style.height = text.scrollHeight + "px"; };
+    text.addEventListener("input", autoHoehe);
+    requestAnimationFrame(autoHoehe);
+
+    name.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); text.focus(); } });
+    text.addEventListener("keydown", e => {
+      if(e.key === "Enter" && (e.ctrlKey || e.metaKey)){ e.preventDefault(); bestaetigen(); }
+      if(e.key === "Escape") abbrechen();
+    });
+
+    // vorhandene Charaktere schnell wählen
+    const chips = el("div", { class:"chips" });
+    D.figuren.forEach(fig => chips.append(el("button", { class:"chip", type:"button",
+      onclick: () => { name.value = fig.name; text.focus(); } }, fig.name)));
+
+    const box = el("div", { class:"eingabe" });
+
+    function bestaetigen(){
+      const n = name.value.trim(), x = text.value.replace(/\s+$/,"").replace(/^\s+/,"");
+      if(!n){ wackeln(name); name.focus(); return; }
+      if(!x){ wackeln(text); text.focus(); return; }
+      let fig = D.figuren.find(q => q.name.toLowerCase() === n.toLowerCase());
+      if(!fig){
+        fig = { id:id(), name:n, stimme:"", farbe:FARBEN[D.figuren.length % FARBEN.length] };
+        D.figuren.push(fig);
+        fig.stimme = freieStimme(fig.id);
+      }
+      if(t){
+        if(x !== t.text){
+          if(t.spans.length) toast("Text geändert – die Emotionen dieses Teils wurden zurückgesetzt.");
+          t.spans = []; t.text = x;
+        }
+        t.figur = fig.id;
+      }else{
+        D.teile.push({ id:id(), figur:fig.id, text:x, spans:[] });
+      }
+      unbenutzteFigurenEntfernen();
+      ui.eingabe = null;
+      speichern();
+      zeichnen();
+      if(!t) setTimeout(() => $("#plusZeile").scrollIntoView({ behavior:"smooth", block:"center" }), 60);
+    }
+    function abbrechen(){ ui.eingabe = null; zeichnen(); }
+
+    const knoepfe = el("div", { class:"eingabe-knoepfe" },
+      el("button", { class:"ok", type:"button", html:ICON.haken + "<span>Übernehmen</span>", onclick:bestaetigen }),
+      el("button", { class:"wz", type:"button", title:"Abbrechen", "aria-label":"Abbrechen", html:ICON.kreuz, onclick:abbrechen }),
+      t ? el("button", { class:"wz loeschen", type:"button", title:"Diesen Teil löschen", "aria-label":"Diesen Teil löschen", html:ICON.eimer,
+            onclick: () => teilLoeschen(t, box) }) : null
+    );
+
+    if(D.figuren.length) box.append(chips);
+    box.append(name, text, knoepfe);
+    return box;
+  }
+  function wackeln(e){ e.classList.remove("wackeln"); void e.offsetWidth; e.classList.add("wackeln"); }
+  function fokusEingabe(){
+    requestAnimationFrame(() => {
+      const ta = document.querySelector(".eingabe textarea");
+      const inp = document.querySelector(".eingabe input");
+      if(inp && !inp.value) inp.focus();
+      else if(ta){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+    });
+  }
+  function teilLoeschen(t, box){
+    stopp();
+    box.style.transition = "opacity .25s ease, transform .25s ease";
+    box.style.opacity = "0"; box.style.transform = "translateY(-6px)";
+    setTimeout(() => {
+      D.teile = D.teile.filter(q => q.id !== t.id);
+      unbenutzteFigurenEntfernen();
+      ui.eingabe = null;
+      speichern(); zeichnen();
+    }, 260);
+  }
+
+  /* ================= Markieren → Emotions-Leiste ================= */
+  const leiste = $("#emoLeiste");
+  let markierung = null;
+  function leisteBauen(){
+    leiste.innerHTML = "";
+    const knopf = (name, farbe, emo) => {
+      const b = el("button", { type:"button" }, el("span", { class:"punkt", style:"--p:" + farbe }), name);
+      b.addEventListener("pointerdown", e => e.preventDefault());   // Markierung nicht verlieren
+      b.addEventListener("mousedown", e => e.preventDefault());
+      b.addEventListener("click", () => emotionAnwenden(emo));
+      leiste.append(b);
+    };
+    for(const [k, e] of Object.entries(EMO)) knopf(e.name, e.farbe, k);
+    knopf("Normal", "#ffffff", null);
+  }
+  function offsetIn(box, knoten, off){
+    const r = document.createRange();
+    r.selectNodeContents(box);
+    r.setEnd(knoten, off);
+    return r.toString().length;
+  }
+  /* Eigene Auswahl für Finger und Stift: wischen oder Anfang und Ende antippen */
+  let touchAktiv = false;
+  function beruehrungsAuswahl(box, t){
+    let start = null, letzte = null, bewegt = false;
+    const wortAn = (x, y) => { const e = document.elementFromPoint(x, y); const w = e && e.closest(".wort"); return w && box.contains(w) ? w : null; };
+    const bereich = (a, b) => ({ s:Math.min(+a.dataset.s, +b.dataset.s), e:Math.max(+a.dataset.e, +b.dataset.e) });
+    const anzeigen = (s, e) => box.querySelectorAll(".wort").forEach(w => w.classList.toggle("gewaehlt", +w.dataset.s >= s && +w.dataset.e <= e));
+    box.addEventListener("pointerdown", ev => {
+      if(ev.pointerType === "mouse") return;
+      const w = wortAn(ev.clientX, ev.clientY);
+      if(!w) return;
+      ev.preventDefault();
+      touchAktiv = true; start = w; letzte = w; bewegt = false;
+      try{ box.setPointerCapture(ev.pointerId); }catch(e){}
+      leiste.classList.remove("sichtbar");
+      const r = bereich(w, w); anzeigen(r.s, r.e);
+    });
+    box.addEventListener("pointermove", ev => {
+      if(!start) return;
+      const w = wortAn(ev.clientX, ev.clientY);
+      if(w && w !== letzte){ letzte = w; bewegt = true; const r = bereich(start, w); anzeigen(r.s, r.e); }
+    });
+    const ende = () => {
+      if(!start) return;
+      let r = bereich(start, letzte);
+      // Antippen ohne Wischen: erweitert eine bestehende Auswahl bis zu diesem Wort
+      if(!bewegt && markierung && markierung.teil === t.id && !(r.s >= markierung.s && r.e <= markierung.e))
+        r = { s:Math.min(markierung.s, r.s), e:Math.max(markierung.e, r.e) };
+      else if(!bewegt && markierung && markierung.teil === t.id && r.s === markierung.s && r.e === markierung.e){
+        start = null; anzeigen(-1, -1); leisteVerstecken(); return;   // gleiches Wort nochmal: Auswahl aufheben
+      }
+      start = null;
+      anzeigen(r.s, r.e);
+      markierung = { teil:t.id, s:r.s, e:r.e };
+      const gew = [...box.querySelectorAll(".wort.gewaehlt")];
+      const a = gew[0].getBoundingClientRect(), b = gew[gew.length - 1].getBoundingClientRect();
+      leisteZeigen({ top:Math.min(a.top, b.top), bottom:Math.max(a.bottom, b.bottom),
+                     left:Math.min(a.left, b.left), right:Math.max(a.right, b.right),
+                     width:Math.max(a.right, b.right) - Math.min(a.left, b.left) }, true);
+    };
+    box.addEventListener("pointerup", ende);
+    box.addEventListener("pointercancel", ende);
+  }
+
+  let selT;
+  document.addEventListener("selectionchange", () => { clearTimeout(selT); selT = setTimeout(markierungPruefen, 120); });
+  function markierungPruefen(){
+    if(touchAktiv) return;   // Finger-Auswahl läuft ohne Browser-Markierung
+    const sel = window.getSelection();
+    if(!ui.emoTeil || !sel || !sel.rangeCount || sel.isCollapsed){ leisteVerstecken(); return; }
+    const r = sel.getRangeAt(0);
+    const box = document.querySelector('.teil[data-id="' + ui.emoTeil + '"] .text');
+    if(!box || !box.contains(r.startContainer) || !box.contains(r.endContainer)){ leisteVerstecken(); return; }
+    const t = teil(ui.emoTeil);
+    let s = offsetIn(box, r.startContainer, r.startOffset);
+    let e = offsetIn(box, r.endContainer, r.endOffset);
+    if(e < s) [s, e] = [e, s];
+    // auf ganze Wörter ausdehnen, Leerraum am Rand weglassen
+    const x = t.text;
+    while(s > 0 && /\S/.test(x[s-1]) && /\S/.test(x[s])) s--;
+    while(e < x.length && /\S/.test(x[e]) && e > 0 && /\S/.test(x[e-1])) e++;
+    while(s < e && /\s/.test(x[s])) s++;
+    while(e > s && /\s/.test(x[e-1])) e--;
+    if(e <= s){ leisteVerstecken(); return; }
+    markierung = { teil:t.id, s, e };
+    leisteZeigen(r.getBoundingClientRect());
+  }
+  function leisteZeigen(rect, eigeneAuswahl){
+    leiste.classList.add("sichtbar");
+    const b = leiste.offsetWidth, h = leiste.offsetHeight;
+    // bei der Browser-Markierung am Handy liegt das System-Menü oben, bei der eigenen Auswahl nicht
+    const beruehrung = !eigeneAuswahl && window.matchMedia("(pointer:coarse)").matches;
+    let top = beruehrung ? rect.bottom + 12 : rect.top - h - 10;
+    if(top < 8) top = rect.bottom + 10;
+    if(top + h > window.innerHeight - 8) top = Math.max(8, rect.top - h - 10);
+    let left = rect.left + rect.width / 2 - b / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - b - 8));
+    leiste.style.top = top + "px";
+    leiste.style.left = left + "px";
+  }
+  function leisteVerstecken(){ leiste.classList.remove("sichtbar"); markierung = null; touchAktiv = false; }
+  function emotionAnwenden(emo){
+    if(!markierung) return;
+    const t = teil(markierung.teil);
+    if(!t) return;
+    emotionSetzen(t, markierung.s, markierung.e, emo);
+    const sel = window.getSelection(); if(sel) sel.removeAllRanges();
+    leisteVerstecken();
+    speichern();
+    zeichnen();
+  }
+  window.addEventListener("scroll", () => { if(markierung && !touchAktiv) markierungPruefen(); }, { passive:true });
+
+  /* ================= Popover ================= */
+  let offenesPop = null, popHoerer = null;
+  function popSchliessen(){
+    if(popHoerer){ document.removeEventListener("pointerdown", popHoerer); popHoerer = null; }
+    if(offenesPop){ offenesPop.remove(); offenesPop = null; }
+  }
+  function popOeffnen(anker, inhalt){
+    popSchliessen();
+    const pop = el("div", { class:"pop" }, ...inhalt);
+    document.body.append(pop);
+    const r = anker.getBoundingClientRect();
+    let left = r.left + window.scrollX;
+    left = Math.min(left, window.scrollX + window.innerWidth - pop.offsetWidth - 12);
+    pop.style.left = Math.max(12, left) + "px";
+    pop.style.top = (r.bottom + window.scrollY + 8) + "px";
+    offenesPop = pop;
+    const aussen = e => { if(!pop.contains(e.target) && !anker.contains(e.target)) popSchliessen(); };
+    setTimeout(() => { if(offenesPop === pop){ popHoerer = aussen; document.addEventListener("pointerdown", aussen); } }, 0);
+  }
+  function stimmenPop(anker, f){
+    if(!stimmen.length) stimmenLaden();
+    const liste = el("div", { class:"pop-liste" });
+    let alleZeigen = !stimmen.some(istDeutsch);
+    const testKnopf = el("button", { class:"mehr", type:"button", onclick: () => emotionstest(f) }, "▶ Emotionen von Thorsten anhören");
+    const waehlen = id => { f.stimme = id; speichern(); fuellen(); zeichnen(); probe(f); };
+    const fuellen = () => {
+      liste.innerHTML = "";
+      const aktuell = stimmeAufloesen(f.stimme);
+      testKnopf.classList.toggle("versteckt", !hatEmotionen(f.stimme));
+
+      liste.append(el("div", { class:"pop-gruppe" }, "Natürliche Stimmen"));
+      for(const [key, st] of Object.entries(PIPER_STIMMEN)){
+        const gewaehlt = aktuell.art === "piper" && aktuell.key === key;
+        const status = el("span", { class:"status", "data-pfad":st.pfad }, st.mb + " MB");
+        if(piper.geladen(st.pfad)){ status.textContent = "bereit"; status.classList.add("bereit"); }
+        else if(piper.istEingebaut(st.pfad)){ status.textContent = "eingebaut"; status.classList.add("bereit"); }
+        else piper.istGespeichert(st.pfad).then(ok => { if(ok){ status.textContent = "gespeichert"; status.classList.add("bereit"); } });
+        liste.append(el("button", { class:"eintrag", type:"button", onclick: () => {
+            if(gewaehlt) { probe(f); return; }
+            waehlen("piper:" + key + (st.viele ? "#" + Math.floor(Math.random() * st.viele) : ""));
+          } },
+          el("span", { class: gewaehlt ? "gewaehlt" : "leerpunkt" }),
+          el("span", { class:"zweizeilig" }, st.name, el("span", { class:"info" }, st.info)),
+          status));
+        if(gewaehlt && st.viele){
+          const nr = aktuell.sprecher;
+          const setzen = n => waehlen("piper:" + key + "#" + ((n + st.viele) % st.viele));
+          liste.append(el("div", { class:"sprecher-wahl" }, "Sprecher·in",
+            el("button", { class:"wz", type:"button", "aria-label":"Vorherige", onclick: () => setzen(nr - 1) }, "‹"),
+            el("span", { class:"nr" }, String(nr + 1)),
+            el("button", { class:"wz", type:"button", "aria-label":"Nächste", onclick: () => setzen(nr + 1) }, "›"),
+            el("button", { class:"wz", type:"button", "aria-label":"Zufällig", title:"Zufällig", onclick: () => setzen(Math.floor(Math.random() * st.viele)) }, "⤨")));
+        }
+      }
+
+      liste.append(el("div", { class:"pop-gruppe" }, "Browser-Stimmen"));
+      if(!synth) liste.append(el("div", { class:"pop-unter" }, "Dieser Browser hat keine eingebaute Sprachausgabe."));
+      stimmen.filter(s => alleZeigen || istDeutsch(s)).forEach(s => {
+        liste.append(el("button", { class:"eintrag", type:"button", onclick: () => waehlen(s.voiceURI) },
+          el("span", { class: aktuell.art === "browser" && s.voiceURI === f.stimme ? "gewaehlt" : "leerpunkt" }),
+          s.name.replace(/^(Microsoft|Google)\s+/, "").replace(/\s+Online \(Natural\).*$/, " (Natural)"),
+          el("span", { class:"sprache" }, (s.localService ? "" : "online · ") + s.lang)));
+      });
+      if(!alleZeigen && stimmen.some(s => !istDeutsch(s)))
+        liste.append(el("button", { class:"mehr", type:"button", onclick: () => { alleZeigen = true; fuellen(); } }, "Weitere Sprachen anzeigen"));
+    };
+    fuellen();
+    popOeffnen(anker, [
+      el("div", { class:"pop-kopf" }, "Stimme für " + f.name),
+      el("div", { class:"pop-unter" }, "Gilt für alle Teile dieses Charakters. Natürliche Stimmen laufen direkt im Browser, nichts wird hochgeladen. Beim ersten Mal wird die Stimme einmalig heruntergeladen. Emotionen gibt es nur bei Thorsten."),
+      testKnopf,
+      liste
+    ]);
+  }
+  function emotionsHinweis(anker, f){
+    popOeffnen(anker, [
+      el("div", { class:"pop-kopf" }, "Emotionen"),
+      el("div", { class:"pop-unter" }, "Emotionen gibt es nur mit der Stimme Thorsten. Sie hat echte Emotionen eingebaut; bei anderen Stimmen klingen künstliche Emotionen verfremdet."),
+      el("button", { class:"mehr", type:"button", onclick: () => {
+        f.stimme = "piper:thorsten_emo"; speichern(); popSchliessen(); zeichnen(); probe(f);
+      } }, "Stimme von " + f.name + " auf Thorsten umstellen")
+    ]);
+  }
+  function emotionstest(f){
+    stopp();
+    const satz = "Ich habe dir doch gesagt, dass ich morgen nicht komme.";
+    const liste = ["wuetend", "traurig", "freudig", "fluesternd", "aengstlich"];
+    if(stimmeAufloesen(f.stimme).art === "piper" && PIPER_STIMMEN[stimmeAufloesen(f.stimme).key].emotional) liste.push("angewidert", "betrunken");
+    const aufgaben = [aufgabe(f.stimme, null, "Neutral:"), { pause:250 }, aufgabe(f.stimme, null, satz)];
+    liste.forEach(k => {
+      aufgaben.push({ pause:550 }, aufgabe(f.stimme, null, EMO[k].name + ":"), { pause:250 }, aufgabe(f.stimme, k, satz));
+    });
+    abspielenListe(aufgaben, "test");
+  }
+  function probe(f){
+    stopp();
+    abspielenListe([aufgabe(f.stimme, null, "Hallo, ich bin " + f.name + ".")], "probe");
+  }
+  $("#menueKnopf").addEventListener("click", e => {
+    const anker = e.currentTarget;
+    const eintrag = (text, fn) => el("button", { class:"eintrag", type:"button", onclick: () => { popSchliessen(); fn(); } }, text);
+    popOeffnen(anker, [
+      eintrag("Als Datei sichern", exportieren),
+      eintrag("Datei öffnen", () => $("#datei").click()),
+      eintrag("Neuen Dialog beginnen", () => {
+        if(D.teile.length && !confirm("Neuen Dialog beginnen? Der jetzige wird verworfen, wenn du ihn nicht als Datei gesichert hast.")) return;
+        stopp(); D = { titel:"", figuren:[], teile:[] }; ui = { eingabe:null, emoTeil:null }; speichern(); zeichnen();
+      })
+    ]);
+    // rechtsbündig unter dem Knopf
+    const r = anker.getBoundingClientRect();
+    offenesPop.style.left = Math.max(12, r.right + window.scrollX - offenesPop.offsetWidth) + "px";
+    offenesPop.style.top = (r.bottom + window.scrollY + 6) + "px";
+  });
+
+  /* ================= Datei ================= */
+  const dateiInput = el("input", { type:"file", accept:".json,application/json", id:"datei", class:"versteckt" });
+  document.body.append(dateiInput);
+  dateiInput.addEventListener("change", () => {
+    const d = dateiInput.files && dateiInput.files[0];
+    dateiInput.value = "";
+    if(!d) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try{
+        stopp();
+        D = pruefen(JSON.parse(r.result));
+        ui = { eingabe:null, emoTeil:null };
+        stimmenLaden(); speichern(); zeichnen();
+        toast("Dialog geöffnet.");
+      }catch(e){ toast("Diese Datei konnte nicht gelesen werden."); }
+    };
+    r.readAsText(d);
+  });
+  function exportieren(){
+    const blob = new Blob([JSON.stringify({ format:"dialog-studio", version:2, ...D }, null, 2)], { type:"application/json" });
+    const a = el("a", { href:URL.createObjectURL(blob), download:(D.titel.trim() || "Dialog").replace(/[^\wäöüÄÖÜß -]/g,"").trim() + ".json" });
+    document.body.append(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  /* ================= Titel ================= */
+  const titelEl = $("#titel");
+  titelEl.addEventListener("input", () => {
+    D.titel = titelEl.textContent;
+    if(!D.titel.trim()) titelEl.innerHTML = "";   // Platzhalter wieder zeigen
+    speichern();
+  });
+  titelEl.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); titelEl.blur(); } });
+  titelEl.addEventListener("paste", e => {
+    e.preventDefault();
+    const t = (e.clipboardData || window.clipboardData).getData("text").replace(/\s+/g," ");
+    document.execCommand("insertText", false, t);
+  });
+
+  /* ================= Plus ================= */
+  $("#plus").addEventListener("click", () => {
+    ui.eingabe = "neu"; ui.emoTeil = null; leisteVerstecken();
+    zeichnen(); fokusEingabe();
+  });
+
+  /* ================= Wiedergabe ================= */
+  const wg = { sitzung:0, modus:null, teil:null, timer:[], utt:null, jetzt:null, quelle:null };
+  let audioCtx = null;
+  function audio(){
+    if(!audioCtx){ const AC = window.AudioContext || window.webkitAudioContext; audioCtx = new AC(); }
+    if(audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+  const bereinigen = x => x.replace(/!{2,}/g,"!").replace(/\s{2,}/g," ").trim();
+  // eine Sprech-Aufgabe: Stimme + Emotion + Rohtext
+  function aufgabe(stimmeId, emo, roh, extra){
+    if(!hatEmotionen(stimmeId)) emo = null;
+    const p = emo ? EMO[emo] : NEUTRAL;
+    return Object.assign({
+      stimme: stimmeAufloesen(stimmeId), emo: emo || null, p,
+      text: bereinigen(p.t(roh)),
+      textPiper: bereinigen((emo ? EMO[emo].tBasis : (x => x))(roh))
+    }, extra || {});
+  }
+  function abspielenListe(aufgaben, modus, teilId){
+    const s = wg.sitzung;
+    wg.modus = modus; wg.teil = teilId || null;
+    knoepfeAktualisieren();
+    if(aufgaben.some(a => a.stimme && a.stimme.art === "piper")){
+      audio();   // AudioContext beim Klick freischalten
+      // natürliche Stimmen im Hintergrund vorausberechnen, damit es ohne Stocken weiterläuft
+      aufgaben.filter(a => a.stimme && a.stimme.art === "piper")
+        .reduce((kette, a) => kette.then(() => s === wg.sitzung ? renderVon(a).catch(() => {}) : null), Promise.resolve());
+    }
+    warte(80, () => schritt(aufgaben, 0, s), s);   // kurze Luft nach cancel() – sonst verschluckt Chrome manchmal den Anfang
+  }
+
+  function warte(ms, fn, s){
+    const t = setTimeout(() => { if(s === wg.sitzung) fn(); }, ms);
+    wg.timer.push(t);
+  }
+  function stoppIntern(){
+    wg.sitzung++;
+    wg.timer.forEach(clearTimeout); wg.timer = [];
+    wg.modus = null; wg.teil = null; wg.jetzt = null;
+    if(synth) synth.cancel();
+    if(wg.quelle){ try{ wg.quelle.onended = null; wg.quelle.stop(); }catch(e){} wg.quelle = null; }
+    ladeHinweis(null);
+  }
+  function stopp(){ stoppIntern(); hervorhebungErneuern(); knoepfeAktualisieren(); }
+
+  function stuecke(text){
+    const saetze = text.match(/[^.!?…]+[.!?…]*\s*/g) || [text];
+    const out = []; let akt = "";
+    saetze.forEach(s => { if((akt + s).length > 180 && akt){ out.push(akt.trim()); akt = ""; } akt += s; });
+    if(akt.trim()) out.push(akt.trim());
+    return out;
+  }
+
+  function starten(modus, teilId){
+    if(!stimmen.length) stimmenLaden();
+    stoppIntern();
+    const liste = modus === "alle" ? D.teile : D.teile.filter(t => t.id === teilId);
+    if(!liste.length) return;
+    const aufgaben = [];
+    liste.forEach((t, ti) => {
+      abschnitte(t).forEach((a, si) => {
+        const roh = t.text.slice(a.s, a.e).trim();
+        if(!/[\p{L}\p{N}]/u.test(roh)) return;   // reine Satzzeichen nicht vorlesen
+        const f = figur(t.figur);
+        aufgaben.push(aufgabe(f ? f.stimme : "", a.emo, roh, { teil:t.id, seg:si }));
+      });
+      if(ti < liste.length - 1) aufgaben.push({ pause:PAUSE_ZWISCHEN_TEILEN });
+    });
+    abspielenListe(aufgaben, modus, teilId);
+  }
+  function schritt(aufgaben, i, s){
+    if(i >= aufgaben.length){ fertig(); return; }
+    const a = aufgaben[i];
+    if(a.pause){ warte(a.pause, () => schritt(aufgaben, i + 1, s), s); return; }
+    wg.jetzt = { teil:a.teil, seg:a.seg };
+    hervorhebungErneuern(true);
+    warte(a.p.vor || 0, () => sprechen(a, s, () => warte(a.p.nach || 0, () => schritt(aufgaben, i + 1, s), s)), s);
+  }
+  function zerlegen(text, p){
+    if(p.zerlegung === "woerter") return text.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w));
+    if(p.zerlegung === "phrasen"){
+      const phrasen = (text.match(/[^,;:.!?…]+[,;:.!?…]*/g) || [text]).map(x => x.trim()).filter(x => /[\p{L}\p{N}]/u.test(x));
+      return phrasen.flatMap(stuecke);
+    }
+    return stuecke(text);
+  }
+  /* ---- natürliche Stimmen ---- */
+  const renderCache = new Map();
+  function renderVon(a){ return a.render || (a.render = piperRendern(a)); }
+  async function piperRendern(a){
+    const st = PIPER_STIMMEN[a.stimme.key];
+    const emo = a.emo || "neutral";
+    let sprecher = a.stimme.sprecher, m;
+    if(st.emotional){ m = THORSTEN_EMO[emo] || THORSTEN_EMO.neutral; sprecher = m.sp; }
+    else m = PIPER_EMO[emo] || PIPER_EMO.neutral;
+    const laenge = m.laenge || 1, ausdruck = m.ausdruck || 1, rhythmus = m.rhythmus || 1, gain = m.gain || 1;
+    const zerl = m.z || null, lueckeMs = m.luecke || 0;
+    const stuecke_ = zerlegen(a.textPiper, { zerlegung:zerl });
+    const schluessel = JSON.stringify([st.pfad, sprecher, laenge, ausdruck, rhythmus, zerl, lueckeMs, stuecke_]);
+    let roh = renderCache.get(schluessel);
+    if(!roh){
+      if(!piper.geladen(st.pfad)) ladeHinweis(st.name, piper.istEingebaut(st.pfad) ? "vorbereiten" : 0);
+      const teile = [];
+      for(const x of stuecke_) teile.push(await piper.sprechen(st.pfad, x, { sprecher, laenge, ausdruck, rhythmus }));
+      const rate = teile.length ? teile[0].rate : 22050;
+      const luecke = Math.round(lueckeMs / 1000 * rate);
+      const gesamt = teile.reduce((n, t) => n + t.pcm.length, 0) + luecke * Math.max(0, teile.length - 1);
+      const pcm = new Float32Array(gesamt); let o = 0;
+      teile.forEach((t, i) => { if(i) o += luecke; pcm.set(t.pcm, o); o += t.pcm.length; });
+      roh = { pcm, rate };
+      renderCache.set(schluessel, roh);
+    }
+    return { pcm:roh.pcm, rate:roh.rate, tempo:1, gain, tief:0, hoch:0 };
+  }
+  async function piperSprechen(a, s, danach){
+    let r;
+    try{ r = await renderVon(a); }
+    catch(e){
+      console.warn("Piper:", e);
+      if(s !== wg.sitzung) return;
+      ladeHinweis(null);
+      toast("Die natürliche Stimme konnte nicht geladen werden. Bitte Internetverbindung prüfen.");
+      danach(); return;
+    }
+    if(s !== wg.sitzung) return;
+    ladeHinweis(null);
+    if(!r.pcm.length){ danach(); return; }
+    const ctx = audio();
+    const puffer = ctx.createBuffer(1, r.pcm.length, r.rate);
+    puffer.getChannelData(0).set(r.pcm);
+    const q = ctx.createBufferSource();
+    q.buffer = puffer;
+    q.playbackRate.value = r.tempo;
+    let knoten = q;
+    if(r.tief){ const f = ctx.createBiquadFilter(); f.type = "lowpass";  f.frequency.value = r.tief; knoten.connect(f); knoten = f; }
+    if(r.hoch){ const f = ctx.createBiquadFilter(); f.type = "highpass"; f.frequency.value = r.hoch; knoten.connect(f); knoten = f; }
+    const g = ctx.createGain(); g.gain.value = r.gain;
+    knoten.connect(g); g.connect(ctx.destination);
+    q.onended = () => { if(s === wg.sitzung){ wg.quelle = null; danach(); } };
+    wg.quelle = q;
+    q.start();
+  }
+
+  function sprechen(a, s, danach){
+    if(a.stimme && a.stimme.art === "piper"){ piperSprechen(a, s, danach); return; }
+    if(!synth){ toast("Dieser Browser hat keine eingebaute Sprachausgabe – bitte eine natürliche Stimme wählen."); danach(); return; }
+    const v = a.stimme ? a.stimme.voice : null;
+    const teile = zerlegen(a.text, a.p);
+    let k = 0;
+    const naechstes = () => {
+      if(s !== wg.sitzung) return;
+      if(k >= teile.length){ danach(); return; }
+      if(k > 0 && a.p.luecke) warte(a.p.luecke, weiter, s); else weiter();
+    };
+    const weiter = () => {
+      if(s !== wg.sitzung) return;
+      if(k >= teile.length){ danach(); return; }
+      const u = new SpeechSynthesisUtterance(teile[k++]);
+      if(v){ u.voice = v; u.lang = v.lang; } else u.lang = "de-DE";
+      u.rate = a.p.rate; u.pitch = a.p.pitch; u.volume = a.p.vol;
+      u.onend = naechstes;
+      u.onerror = () => { if(s === wg.sitzung) naechstes(); };
+      wg.utt = u;
+      synth.speak(u);
+    };
+    weiter();
+  }
+  function fertig(){
+    wg.sitzung++;
+    wg.modus = null; wg.teil = null; wg.jetzt = null;
+    hervorhebungErneuern(); knoepfeAktualisieren();
+  }
+  function hervorhebungErneuern(scrollen){
+    document.querySelectorAll(".teil.spricht").forEach(e => e.classList.remove("spricht"));
+    document.querySelectorAll(".abschnitt.jetzt").forEach(e => e.classList.remove("jetzt"));
+    if(!wg.jetzt) return;
+    const box = document.querySelector('.teil[data-id="' + wg.jetzt.teil + '"]');
+    if(!box) return;
+    box.classList.add("spricht");
+    const seg = box.querySelector('.abschnitt[data-seg="' + wg.jetzt.seg + '"]');
+    if(seg && box.querySelectorAll(".abschnitt").length > 1) seg.classList.add("jetzt");
+    if(scrollen && wg.modus === "alle"){
+      const r = box.getBoundingClientRect();
+      if(r.top < 40 || r.bottom > window.innerHeight - 40) box.scrollIntoView({ behavior:"smooth", block:"center" });
+    }
+  }
+  function knoepfeAktualisieren(){
+    const alle = $("#alleAbspielen");
+    const laeuftAlle = wg.modus === "alle";
+    alle.innerHTML = laeuftAlle ? ICON.stopGross : ICON.playGross;
+    alle.title = laeuftAlle ? "Stoppen" : "Ganzen Dialog abspielen";
+    alle.setAttribute("aria-label", alle.title);
+    document.querySelectorAll(".wz.abspielen").forEach(b => {
+      const an = wg.modus === "teil" && wg.teil === b.dataset.teil;
+      b.innerHTML = an ? ICON.stop : ICON.play;
+      b.classList.toggle("an", an);
+      b.title = an ? "Stoppen" : "Abspielen";
+      b.setAttribute("aria-label", b.title);
+    });
+  }
+  $("#alleAbspielen").addEventListener("click", () => { if(wg.modus === "alle") stopp(); else starten("alle"); });
+  window.addEventListener("beforeunload", () => synth && synth.cancel());
+
+  /* ================= Start ================= */
+  D = laden() || D;
+  D.teile.forEach(t => schonGezeigt.add(t.id));
+  presetsAnwenden();
+  piper.setMelden((pfad, wert) => {
+    const st = Object.values(PIPER_STIMMEN).find(x => x.pfad === pfad);
+    document.querySelectorAll('.pop .status[data-pfad="' + pfad + '"]').forEach(e => {
+      if(wert === "fertig"){ e.textContent = "bereit"; e.classList.add("bereit"); }
+      else if(wert === "fehler") e.textContent = "Fehler";
+      else if(wert === "vorbereiten") e.textContent = "…";
+      else e.textContent = Math.round(wert * 100) + " %";
+    });
+    const pille = document.getElementById("ladePille");
+    if(wert === "fertig" || wert === "fehler"){ if(pille.dataset.name === (st && st.name)) ladeHinweis(null); }
+    else if(pille.classList.contains("sichtbar") || wert === 0) ladeHinweis(st ? st.name : "Stimme", wert);
+  });
+  leisteBauen();
+  if(synth){
+    stimmenLaden();
+    synth.addEventListener && synth.addEventListener("voiceschanged", () => { stimmenLaden(); speichern(); });
+    let n = 0;
+    const iv = setInterval(() => { if(stimmen.length || ++n > 20){ clearInterval(iv); return; } stimmenLaden(); }, 250);
+  }
+  zeichnen();
+})();
+</script>
+</body>
+</html>
